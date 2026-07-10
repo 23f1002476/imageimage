@@ -46,6 +46,7 @@ class ImageResponse(BaseModel):
 def home():
     return {"status": "running"}
 
+import traceback
 
 @app.post("/answer-image", response_model=ImageResponse)
 async def answer_image(req: ImageRequest):
@@ -59,39 +60,31 @@ async def answer_image(req: ImageRequest):
                         {
                             "type": "input_text",
                             "text": (
-                                "You are an expert OCR and document understanding assistant.\n"
-                                "Answer the user's question using only the information in the image.\n"
-                                "If the answer is numeric, return ONLY the number.\n"
-                                "Do not include units, currency symbols, commas, or explanations.\n"
-                                "Always return only the final answer."
-                            )
+                                "Answer questions about the image. "
+                                "Return only the answer. "
+                                "For numbers return only the number."
+                            ),
                         }
-                    ]
+                    ],
                 },
                 {
                     "role": "user",
                     "content": [
                         {
                             "type": "input_text",
-                            "text": req.question
+                            "text": req.question,
                         },
                         {
                             "type": "input_image",
-                            "image_url": f"data:image/png;base64,{req.image_base64}"
-                        }
-                    ]
-                }
-            ]
+                            "image_url": f"data:image/png;base64,{req.image_base64}",
+                        },
+                    ],
+                },
+            ],
         )
 
-        answer = response.output_text.strip()
+        return {"answer": response.output_text.strip()}
 
-        return {
-            "answer": answer
-        }
-
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
+    except Exception:
+        traceback.print_exc()
+        raise
