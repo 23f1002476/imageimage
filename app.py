@@ -1,26 +1,16 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from openai import OpenAI
 from dotenv import load_dotenv
+from google import genai
 import os
 
-# Load environment variables
 load_dotenv()
 
-api_key = os.getenv("OPENAI_API_KEY")
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-if not api_key:
-    raise RuntimeError("OPENAI_API_KEY not found in .env")
+app = FastAPI()
 
-client = OpenAI(api_key=api_key)
-
-app = FastAPI(
-    title="Image QA API",
-    version="1.0.0"
-)
-
-# Enable CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -29,7 +19,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ---------- Models ----------
 
 class ImageRequest(BaseModel):
     image_base64: str
@@ -40,51 +29,43 @@ class ImageResponse(BaseModel):
     answer: str
 
 
-# ---------- Endpoint ----------
-
 @app.get("/")
 def home():
     return {"status": "running"}
 
-import traceback
 
 @app.post("/answer-image", response_model=ImageResponse)
 async def answer_image(req: ImageRequest):
-    try:
-        response = client.responses.create(
-            model="gpt-4.1",
-            input=[
-                {
-                    "role": "system",
-                    "content": [
-                        {
-                            "type": "input_text",
-                            "text": (
-                                "Answer questions about the image. "
-                                "Return only the answer. "
-                                "For numbers return only the number."
-                            ),
+
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=[
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "inline_data": {
+                            "mime_type": "image/png",
+                            "data": req.image_base64,
                         }
-                    ],
-                },
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "input_text",
-                            "text": req.question,
-                        },
-                        {
-                            "type": "input_image",
-                            "image_url": f"data:image/png;base64,{req.image_base64}",
-                        },
-                    ],
-                },
-            ],
-        )
+                    },
+                    {
+                        "text":
+                        f"""
+                        {req.question}
 
-        return {"answer": response.output_text.strip()}
+                        Return ONLY the answer.
 
-    except Exception:
-        traceback.print_exc()
-        raise
+                        If it is numeric return only the number.
+
+                        No explanation.
+                        """
+                    },
+                ],
+            }
+        ],
+    )
+
+    return {
+        "answer": response.text.strip()
+    }
