@@ -1,13 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from dotenv import load_dotenv
 from google import genai
 import os
-
-load_dotenv()
-
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 app = FastAPI()
 
@@ -18,6 +13,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
 
 class ImageRequest(BaseModel):
@@ -41,7 +38,6 @@ async def answer_image(req: ImageRequest):
         model="gemini-2.5-flash",
         contents=[
             {
-                "role": "user",
                 "parts": [
                     {
                         "inline_data": {
@@ -50,22 +46,20 @@ async def answer_image(req: ImageRequest):
                         }
                     },
                     {
-                        "text":
-                        f"""
-                        {req.question}
+                        "text": f"""
+Answer this question about the image:
 
-                        Return ONLY the answer.
+{req.question}
 
-                        If it is numeric return only the number.
-
-                        No explanation.
-                        """
+Rules:
+- Return ONLY the final answer.
+- If the answer is a number, return only the number.
+- No explanations.
+"""
                     },
-                ],
+                ]
             }
         ],
     )
 
-    return {
-        "answer": response.text.strip()
-    }
+    return {"answer": response.text.strip()}
